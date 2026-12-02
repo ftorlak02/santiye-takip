@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Şantiye Takip</title>
+<style>
+  :root{
+    --blue:#1e6fd9; --blue-bg:#e8f1fd;
+    --red:#d93025;  --red-bg:#fdecea;
+    --bg:#f3f5f9; --card:#ffffff; --text:#1f2937; --muted:#6b7280; --border:#e3e7ee;
+    --accent:#0f766e;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:"Segoe UI",Tahoma,Arial,sans-serif;font-size:15px;min-height:100vh}
+  .app{display:flex;min-height:100vh}
+  /* Sidebar */
+  aside{width:280px;background:#111827;color:#e5e7eb;padding:18px 14px;flex-shrink:0;display:flex;flex-direction:column;gap:12px}
+  aside h1{font-size:18px;margin:0 0 4px;color:#fff}
+  .btn{border:1px solid var(--border);background:#fff;color:var(--text);padding:7px 12px;border-radius:8px;cursor:pointer;font-size:14px;font-family:inherit}
+  .btn:hover{background:#f9fafb}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  .btn-primary:hover{background:#0b5f59}
+  .btn-danger{color:var(--red);border-color:#f5c2be}
+  .btn-small{padding:4px 9px;font-size:13px}
+  aside .btn{background:#1f2937;color:#e5e7eb;border-color:#374151}
+  aside .btn:hover{background:#374151}
+  .site-list{display:flex;flex-direction:column;gap:6px;overflow:auto}
+  .site-item{padding:10px 12px;border-radius:10px;cursor:pointer;background:#1f2937;border:1px solid transparent}
+  .site-item:hover{border-color:#374151}
+  .site-item.active{background:#0f766e;color:#fff}
+  .site-item .sn{font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .site-item .sm{font-size:12px;opacity:.8}
+  .mini-bar{height:5px;background:rgba(255,255,255,.15);border-radius:3px;margin-top:6px;overflow:hidden}
+  .mini-bar span{display:block;height:100%;background:#60a5fa}
+  .side-tools{margin-top:auto;display:flex;gap:6px;flex-wrap:wrap}
+
+  .puantaj{grid-column:1/-1}
+  .add-stage + .puantaj{margin-top:6px}
+  .scroll{overflow-x:auto}
+  .ptbl{border-collapse:collapse;font-size:13px;margin-bottom:10px;background:#fff}
+  .ptbl th,.ptbl td{border:1px solid var(--border);padding:4px 8px;text-align:center;white-space:nowrap}
+  .ptbl th.lft{text-align:left}
+  .ptbl.month td{min-width:26px;padding:3px 4px}
+  .ptbl select{font-family:inherit;padding:3px}
+  .ptbl td.lft{text-align:left}
+  .ptbl.wide{width:100%}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:999px;padding:5px 12px;font-size:14px;background:#fff;cursor:pointer}
+  .chip small{color:var(--muted)}
+  .drag-handle{cursor:grab;color:var(--muted);touch-action:none;user-select:none;font-size:18px;padding:0 6px}
+  .dragging{background:var(--blue-bg);box-shadow:0 2px 8px rgba(0,0,0,.15)}
+  .dragging td{background:var(--blue-bg)}
+  .work-box{margin-top:8px;border-top:1px dashed var(--border);padding-top:10px}
+  .work-title{font-weight:700;font-size:14px;margin-bottom:6px}
+  .add-row label{font-size:14px;color:var(--muted);display:flex;gap:6px;align-items:center}
+  /* Main */
+  main{flex:1;padding:24px;min-width:0}
+  .empty{background:var(--card);border:1px dashed #cbd5e1;border-radius:14px;padding:50px 20px;text-align:center;color:var(--muted)}
+  .head{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:18px 20px;margin-bottom:16px}
+  .head-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+  .head h2{margin:0;font-size:22px}
+  .head .sub{color:var(--muted);font-size:14px;margin-top:4px}
+  .legend{display:flex;gap:14px;font-size:13px;color:var(--muted);margin-top:12px;flex-wrap:wrap}
+  .legend b{font-weight:700}
+  .overall{margin-top:14px}
+  .overall-label{display:flex;justify-content:space-between;font-size:14px;margin-bottom:6px}
+  .bar{height:12px;background:#e5e7eb;border-radius:8px;overflow:hidden}
+  .bar span{display:block;height:100%;background:linear-gradient(90deg,var(--blue),#60a5fa);transition:width .3s}
+
+  .stages{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:14px}
+  .stage{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px 16px;display:flex;flex-direction:column;gap:10px}
+  .stage-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+  .stage-title{font-weight:700;font-size:16px}
+  .stage-count{font-size:13px;color:var(--muted);white-space:nowrap}
+  .stage-actions{display:flex;gap:4px}
+  .stage .bar{height:7px}
+  .tasks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+  .task{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:9px;border:1px solid transparent}
+  .task:hover{background:#f9fafb;border-color:var(--border)}
+  .check{width:28px;height:28px;border-radius:50%;border:2px solid var(--red);background:var(--red-bg);color:var(--red);font-size:15px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;padding:0;font-family:inherit;line-height:1}
+  .check.done{border-color:var(--blue);background:var(--blue);color:#fff}
+  .check:hover{transform:scale(1.08)}
+  .task-name{flex:1;min-width:0;word-break:break-word}
+  .task.done .task-name{color:var(--muted);text-decoration:line-through;text-decoration-color:#9ca3af}
+  .task-date{font-size:12px;color:var(--blue);white-space:nowrap}
+  .icon-btn{background:none;border:none;cursor:pointer;color:var(--muted);font-size:14px;padding:2px 4px;border-radius:6px;font-family:inherit}
+  .icon-btn:hover{background:#eef2f7;color:var(--text)}
+  .add-row{display:flex;gap:6px;margin-top:4px}
+  .add-row input{flex:1;min-width:0;border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:14px;font-family:inherit}
+  .add-row input:focus{outline:2px solid #99f6e4;border-color:var(--accent)}
+  .add-stage{margin-top:14px;background:var(--card);border:1px dashed #cbd5e1;border-radius:14px;padding:14px;display:flex;gap:8px;flex-wrap:wrap}
+  .add-stage input{flex:1;min-width:200px;border:1px solid var(--border);border-radius:8px;padding:9px 10px;font-size:14px;font-family:inherit}
+
+  @media (max-width:800px){
+    .app{flex-direction:column}
+    aside{width:auto}
+    main{padding:14px}
+    .stages{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div id="loginBox" style="position:fixed;inset:0;background:rgba(17,24,39,.85);display:none;align-items:center;justify-content:center;z-index:999;padding:16px">
+  <div style="background:#fff;color:#1f2937;padding:24px;border-radius:14px;text-align:center;max-width:340px">
+    <h3 style="margin-top:0">Giriş yapın</h3>
+    <p style="color:#6b7280;font-size:14px">Verileriniz telefon ve bilgisayarda aynı olsun diye Google hesabınızla giriş yapın.</p>
+    <button class="btn btn-primary" id="gLogin">Google ile giriş yap</button>
+  </div>
+</div>
+<div class="app">
+  <aside>
+    <div>
+      <h1>🏗️ Şantiye Takip</h1>
+      <div style="font-size:12px;color:#9ca3af">Aşamaları ve yapılan işleri takip edin</div>
+    </div>
+    <button class="btn btn-primary" data-act="newSite">+ Yeni Şantiye</button>
+    <button class="btn" data-act="newFire">+ Yangın Projesi</button>
+    <button class="btn" data-act="perfView">👷 Usta Performans</button>
+    <div class="site-list" id="siteList"></div>
+    <div class="side-tools">
+      <button class="btn btn-small" data-act="exportData">Yedek Al</button>
+      <button class="btn btn-small" data-act="importData">Yedek Yükle</button>
+      <button class="btn btn-small" data-act="resetAll" style="color:#fca5a5">Tüm verileri sil</button>
+      <input type="file" id="importFile" accept="application/json" hidden>
+    </div>
+  </aside>
+
+  <main id="main"></main>
+</div>
+
+<div id="dlg" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);align-items:center;justify-content:center;z-index:1000;padding:16px">
+  <div style="background:#fff;border-radius:14px;padding:20px;width:min(420px,100%);box-shadow:0 10px 30px rgba(0,0,0,.25)">
+    <h3 id="dlgTitle" style="margin:0 0 8px;color:#1f2937;font-size:18px"></h3>
+    <p id="dlgMsg" style="margin:0 0 10px;color:#4b5563;white-space:pre-line"></p>
+    <input id="dlgInput" style="width:100%;border:1px solid #e3e7ee;border-radius:8px;padding:9px 10px;font-size:15px;font-family:inherit;display:none">
+    <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px">
+      <button id="dlgCancel" class="btn">Vazgeç</button>
+      <button id="dlgOk" class="btn btn-primary">Tamam</button>
+    </div>
+  </div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const KEY = 'santiye-takip-v1';
+
+// perApt: true ise her daire için ayrı kutucuk oluşur.
+// perApt: false ise aşama bina geneline aittir ve sadece items kadar kutucuk oluşur.
+const STAGE_LIST = [
+  { name: 'Sıhhi Tesisat', perApt: true },
+  { name: 'Yerden Isıtma', perApt: true },
+  { name: 'Vitrifiye Alt Yapı', perApt: true },
+  { name: 'Temiz ve Pis Su Bağlantısı', perApt: false, items: ['Bina dış rögar bağlantısı'] }
+];
+
+let state = load();
+
+/* ---------- Yardımcılar ---------- */
+function uid(){ return Math.random().toString(36).slice(2,9) + Date.now().toString(36); }
+function today(){ return new Date().toLocaleDateString('tr-TR'); }
+function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+/* Tarayıcı prompt/confirm pencereleri bazı ortamlarda (masaüstü uygulaması gibi) çalışmıyor.
+   Bu yüzden kendi diyalog penceremizi kullanıyoruz. */
+function openDialog({ title, message = '', input = null, okText = 'Tamam', danger = false }){
+  return new Promise(resolve => {
+    const wrap = document.getElementById('dlg');
+    const inp = document.getElementById('dlgInput');
+    const ok = document.getElementById('dlgOk');
+    const cancel = document.getElementById('dlgCancel');
+    document.getElementById('dlgTitle').textContent = title;
+    document.getElementById('dlgMsg').textContent = message;
+    inp.style.display = input !== null ? 'block' : 'none';
+    inp.value = input !== null ? input : '';
+    ok.textContent = okText;
+    ok.className = 'btn ' + (danger ? 'btn-danger' : 'btn-primary');
+    cancel.style.display = '';
+    wrap.style.display = 'flex';
+    if(input !== null) setTimeout(() => inp.focus(), 0);
+
+    const close = (val) => {
+      wrap.style.display = 'none';
+      ok.onclick = cancel.onclick = inp.onkeydown = null;
+      resolve(val);
+    };
+    ok.onclick = () => close(input !== null ? inp.value : true);
+    cancel.onclick = () => close(input !== null ? null : false);
+    inp.onkeydown = e => {
+      if(e.key === 'Enter'){ e.preventDefault(); ok.onclick(); }
+      if(e.key === 'Escape'){ cancel.onclick(); }
+    };
+  });
+}
+const askText = (title, value = '') => openDialog({ title, input: value, okText: 'Kaydet' });
+const askConfirm = (message, okText = 'Evet', danger = false) => openDialog({ title: 'Onay', message, okText, danger });
+
+function load(){
+  try{
+    const raw = localStorage.getItem(KEY);
+    if(raw){
+      const d = JSON.parse(raw);
+      if(d && Array.isArray(d.sites)) return d;
+    }
+  }catch(e){}
+  return { sites:[], activeId:null };
+}
+function save(){
+  const json = JSON.stringify(state);
+  try{ localStorage.setItem(KEY, json); }
+  catch(e){ alert('Kayıt yapılamadı: ' + e.message); }
+  idbPut(json); // ikinci kopya: IndexedDB (localStorage silinirse buradan geri gelir)
+  if(cloudRef){ lastCloud = json; cloudRef.set(json); } // bulut kopyası (giriş yapılmışsa)
+}
+
+// ---- IndexedDB ikinci kayıt alanı ----
+const DB_NAME = 'santiye-db', STORE = 'kv';
+function openDb(){
+  return new Promise((res, rej) => {
+    const r = indexedDB.open(DB_NAME, 1);
+    r.onupgradeneeded = () => r.result.createObjectStore(STORE);
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function idbPut(value){
+  try{
+    const db = await openDb();
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(value, KEY);
+    tx.oncomplete = () => db.close();
+  }catch(e){}
+}
+async function idbGet(){
+  try{
+    const db = await openDb();
+    return await new Promise((res, rej) => {
+      const q = db.transaction(STORE).objectStore(STORE).get(KEY);
+      q.onsuccess = () => res(q.result);
+      q.onerror = () => rej(q.error);
+    }).finally(() => db.close());
+  }catch(e){ return null; }
+}
+// Her aşama için daire sayısı kadar kutucuk oluşturur (ör. 30 daire -> "Daire 1" ... "Daire 30")
+// Yangın projeleri için aşamalar (daire yok, bina/tesis geneli)
+const FIRE_STAGE_LIST = ['Yangın Dolap Hattı', 'Sprinkler Hattı', 'Hidrant Hattı'];
+function makeFireStages(){
+  return FIRE_STAGE_LIST.map(name => ({
+    id: uid(), name,
+    tasks: [{ id: uid(), name: 'Hat montajı tamamlandı', done: false, date: '' }]
+  }));
+}
+
+function makeStages(count){
+  return STAGE_LIST.map(s => {
+    const names = s.perApt
+      ? Array.from({ length: count }, (_, i) => 'Daire ' + (i + 1))
+      : s.items;
+    return {
+      id: uid(), name: s.name,
+      tasks: names.map(n => ({ id: uid(), name: n, done: false, date: '' }))
+    };
+  });
+}
+function activeSite(){ return state.sites.find(s => s.id === state.activeId) || null; }
+function siteStats(site){
+  let total = 0, done = 0;
+  site.stages.forEach(st => st.tasks.forEach(t => { total++; if(t.done) done++; }));
+  return { total, done, pct: total ? Math.round(done * 100 / total) : 0 };
+}
+function stageStats(st){
+  const total = st.tasks.length, done = st.tasks.filter(t => t.done).length;
+  return { total, done, pct: total ? Math.round(done * 100 / total) : 0 };
+}
+function findStage(site, id){ return site.stages.find(s => s.id === id); }
+function findTask(site, stageId, taskId){
+  const st = findStage(site, stageId);
+  return st ? st.tasks.find(t => t.id === taskId) : null;
+}
+
+/* ---------- Puantaj (ustalar & günlük yoklama) ---------- */
+function todayStr(){
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+let ui = { date: todayStr(), month: todayStr().slice(0, 7) }; // sadece ekranda seçili tarih/ay
+function ensureWorkers(site){
+  if(!site.workers) site.workers = [];
+  if(!site.att) site.att = {};
+  if(!site.work) site.work = {}; // gün bazlı yapılan iş / metraj kayıtları
+}
+function puantajHTML(site){
+  ensureWorkers(site);
+  const ws = site.workers;
+  const dayRow = site.att[ui.date] || {};
+  const dayWork = site.work[ui.date] || [];
+  const workRows = dayWork.length ? dayWork.map(j => {
+    const w = ws.find(x => x.id === j.workerId);
+    return `<tr><td>${esc(j.date || ui.date)}</td><td class="lft">${esc(w ? w.name : '(silinmiş)')}</td><td class="lft">${esc(j.desc)}</td><td>${j.qty} ${esc(j.unit)}</td><td><button class="icon-btn" style="color:var(--red)" data-act="delWork" data-work="${j.id}">Sil</button></td></tr>`;
+  }).join('') : '<tr><td colspan="5" style="color:var(--muted)">Bu gün için iş kaydı yok.</td></tr>';
+  // Yapılan iş seçenekleri: aşama adları (sıhhi tesisat, yerden ısıtma, yangın hatları vb.) + şantiyedeki aşamalar
+  // Aşama adı yerine seçenekte görünecek iş adı (ör. "Vitrifiye Alt Yapı" -> "Vitrifiye Montajı")
+  const WORK_LABEL = { 'Vitrifiye Alt Yapı': 'Vitrifiye Montajı' };
+  const workOpts = [...new Set([...STAGE_LIST.map(s => s.name), ...FIRE_STAGE_LIST, 'Yiv Açma', ...site.stages.map(s => s.name)])]
+    .map(n => WORK_LABEL[n] || n)
+    .filter((n, i, arr) => arr.indexOf(n) === i)
+    .map(n => `<option value="${esc(n)}"></option>`).join('');
+
+  const dayRows = ws.length ? ws.map(w => {
+    const v = dayRow[w.id] === undefined ? '' : String(dayRow[w.id]);
+    return `<tr data-worker-row="${w.id}">
+      <td class="drag-handle" data-drag-handle title="Basılı tutup sürükleyin">⠿</td><td>${esc(w.name)}</td><td>${esc(w.role)}</td>
+      <td><select data-att-worker="${w.id}">
+        <option value="" ${v === '' ? 'selected' : ''}>— girilmedi</option>
+        <option value="1" ${v === '1' ? 'selected' : ''}>Tam</option>
+        <option value="0.5" ${v === '0.5' ? 'selected' : ''}>Yarım</option>
+        <option value="0" ${v === '0' ? 'selected' : ''}>Gelmedi</option>
+      </select></td>
+      <td><button class="icon-btn" data-act="editRate" data-worker="${w.id}" title="Günlük ücreti değiştir">₺ ${w.rate || 0}</button> <button class="icon-btn" style="color:var(--red)" data-act="delWorker" data-worker="${w.id}">Sil</button></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="4" style="color:var(--muted)">Henüz usta eklenmedi.</td></tr>';
+
+  const [y, m] = ui.month.split('-').map(Number);
+  const days = new Date(y, m, 0).getDate();
+  const monthHead = Array.from({ length: days }, (_, i) => `<th>${i + 1}</th>`).join('');
+  const monthRows = ws.map(w => {
+    let total = 0;
+    const cells = Array.from({ length: days }, (_, i) => {
+      const key = `${y}-${String(m).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+      const v = site.att[key] ? site.att[key][w.id] : undefined;
+      if(v === undefined) return '<td></td>';
+      total += Number(v);
+      return `<td>${Number(v) === 0.5 ? '½' : Number(v) === 1 ? '1' : '0'}</td>`;
+    }).join('');
+    const amt = w.rate ? total * w.rate : null;
+    return `<tr><th class="lft">${esc(w.name)}</th>${cells}<td><b>${total}</b></td><td>${amt === null ? '-' : amt.toLocaleString('tr-TR') + ' ₺'}</td></tr>`;
+  }).join('');
+
+  return `
+  <section class="stage puantaj">
+    <div class="stage-head">
+      <span class="stage-title">Ustalar ve Puantaj</span>
+    </div>
+    <div class="add-row">
+      <select id="wPool">${(() => {
+        ensurePeople();
+        const inSite = new Set(ws.map(w => w.personId).filter(Boolean));
+        return state.people.filter(p => !inSite.has(p.id))
+          .map(p => `<option value="${p.id}">${esc(p.name)} (${esc(p.role)})</option>`).join('') || '<option value="">Havuzda eklenebilecek kişi yok</option>';
+      })()}</select>
+      <button class="btn btn-small" data-act="addFromPool">Havuzdan ekle</button>
+    </div>
+    <div class="add-row">
+      <input id="wName" placeholder="Usta / işçi adı" maxlength="60">
+      <select id="wRole"><option>Usta</option><option>Kalfa</option><option>İşçi</option></select>
+      <input id="wRate" type="number" min="0" placeholder="Günlük ₺ (ops.)" style="max-width:150px">
+      <button class="btn btn-small" data-act="addWorker">Ekle</button>
+    </div>
+
+    <div class="add-row">
+      <label>Gün: <input type="date" id="pDate" value="${ui.date}"></label>
+    </div>
+    <div class="scroll">
+      <table class="ptbl">
+        <tr><th></th><th>Ad</th><th>Görev</th><th>Durum</th><th></th></tr>
+        ${dayRows}
+      </table>
+    </div>
+
+    <div class="work-box">
+      <div class="work-title">Günlük yapılan işler — ${ui.date}</div>
+      <div class="add-row">
+        <select id="wkWorker">${ws.map(w => `<option value="${w.id}">${esc(w.name)}</option>`).join('') || '<option value="">Önce usta ekleyin</option>'}</select>
+        <input id="wkDesc" list="wkList" placeholder="İş seçin veya yazın" maxlength="150">
+        <datalist id="wkList">${workOpts}</datalist>
+        <input id="wkQty" type="number" min="0" step="0.01" placeholder="Miktar" style="max-width:100px">
+        <select id="wkUnit"><option>adet</option><option>m</option><option>m²</option><option>m³</option><option>kg</option><option>takım</option><option>nokta</option></select>
+        <button class="btn btn-small" data-act="addWork">Ekle</button>
+      </div>
+      <div class="scroll">
+        <table class="ptbl wide">
+          <tr><th>Tarih</th><th class="lft">Usta</th><th class="lft">İş</th><th>Miktar</th><th></th></tr>
+          ${workRows}
+        </table>
+      </div>
+    </div>
+
+    <div class="add-row">
+      <label>Ay: <input type="month" id="pMonth" value="${ui.month}"></label>
+    </div>
+    <div class="scroll">
+      <table class="ptbl month">
+        <tr><th class="lft">Usta</th>${monthHead}<th>Gün</th><th>Tutar</th></tr>
+        ${monthRows || '<tr><td colspan="' + (days + 3) + '" style="color:var(--muted)">Usta yok.</td></tr>'}
+      </table>
+    </div>
+  </section>`;
+}
+
+/* ---------- Usta performans sayfası ---------- */
+// Yapılan iş önerileri: aşama adları (Vitrifiye Alt Yapı -> Vitrifiye Montajı)
+function workSuggestions(){
+  const WORK_LABEL = { 'Vitrifiye Alt Yapı': 'Vitrifiye Montajı' };
+  const names = [...STAGE_LIST.map(s => s.name), ...FIRE_STAGE_LIST, 'Yiv Açma', ...state.sites.flatMap(s => s.stages.map(x => x.name))];
+  return [...new Set(names.map(n => WORK_LABEL[n] || n))];
+}
+
+Object.assign(ui, { view: 'site', perfFrom: todayStr(), perfTo: todayStr(), perfSel: null });
+
+function allWorkerRefs(){
+  const refs = [];
+  state.sites.forEach(s => {
+    ensureWorkers(s);
+    s.workers.forEach(w => refs.push({ key: s.id + '|' + w.id, site: s, w }));
+  });
+  return refs;
+}
+// Ustalar havuzu: bir kişi bir kez tanımlanır, istediğiniz şantiyelere eklenir
+function ensurePeople(){ if(!state.people) state.people = []; }
+// Havuz öncesi eklenmiş ustaları, aynı adlı havuz kişisine bağlar (yoksa havuza ekler)
+function migratePeople(){
+  ensurePeople();
+  let changed = false;
+  state.sites.forEach(s => {
+    ensureWorkers(s);
+    s.workers.forEach(w => {
+      if(w.personId) return;
+      const key = w.name.trim().toLowerCase();
+      let p = state.people.find(x => x.name.trim().toLowerCase() === key);
+      if(!p){
+        p = { id: uid(), name: w.name, role: w.role, rate: w.rate || 0 };
+        state.people.push(p);
+      }
+      w.personId = p.id;
+      changed = true;
+    });
+  });
+  if(changed) save();
+}
+// Aynı kişinin farklı şantiyelerdeki kayıtlarını tek satırda toplar
+function personGroups(){
+  const map = new Map();
+  allWorkerRefs().forEach(r => {
+    const key = r.w.personId ? 'p:' + r.w.personId : r.key;
+    if(!map.has(key)) map.set(key, { key, name: r.w.name, members: [], sites: [] });
+    const g = map.get(key);
+    g.members.push(r);
+    if(!g.sites.includes(r.site.name)) g.sites.push(r.site.name);
+  });
+  return [...map.values()];
+}
+function fmtQty(n){ return Math.round(n * 100) / 100; }
+
+function renderPerf(){
+  const main = document.getElementById('main');
+  const refs = allWorkerRefs();
+  const groups = personGroups();
+  const selected = groups.filter(g => !ui.perfSel || ui.perfSel.includes(g.key));
+  let lo = ui.perfFrom, hi = ui.perfTo;
+  if(lo > hi) [lo, hi] = [hi, lo];
+
+  const summary = [];
+  const detail = [];
+  selected.forEach(g => {
+    let days = 0, count = 0;
+    const units = {};
+    const perDate = {};   // gün bazında toplam (birden çok şantiye olabilir)
+    const siteCost = [];  // şantiye bazında harcanan gün ve maliyet
+    g.members.forEach(r => {
+      let siteDays = 0;
+      Object.entries(r.site.att).forEach(([d, day]) => {
+        if(d < lo || d > hi || day[r.w.id] === undefined) return;
+        const v = Number(day[r.w.id]);
+        siteDays += v;
+        perDate[d] = (perDate[d] || 0) + v;
+      });
+      if(siteDays) siteCost.push(`${esc(r.site.name)}: ${fmtQty(siteDays)} gün${r.w.rate ? ' = ' + Math.round(siteDays * r.w.rate).toLocaleString('tr-TR') + ' ₺' : ''}`);
+      Object.entries(r.site.work).forEach(([d, list]) => {
+        if(d < lo || d > hi) return;
+        list.filter(j => j.workerId === r.w.id).forEach(j => {
+          count++;
+          units[j.unit] = (units[j.unit] || 0) + Number(j.qty);
+          detail.push({ date: j.date || d, site: r.site.name, worker: g.name, desc: j.desc, qty: j.qty, unit: j.unit });
+        });
+      });
+    });
+    // Toplam gün: aynı gün birden çok şantiyede çalıştıysa en fazla 1 tam gün sayılır
+    days = Object.values(perDate).reduce((a, v) => a + Math.min(1, v), 0);
+    summary.push({ g, days, count, units, siteCost });
+  });
+  detail.sort((a, b) => a.date.localeCompare(b.date) || a.worker.localeCompare(b.worker, 'tr'));
+
+  const chips = refs.length
+    ? groups.map(g => `<label class="chip"><input type="checkbox" data-perf-sel="${g.key}" ${selected.includes(g) ? 'checked' : ''}> ${esc(g.name)} <small>(${esc(g.sites.join(', '))})</small></label>`).join('')
+    : '<span style="color:var(--muted)">Henüz usta yok. Şantiye sayfasındaki "Ustalar ve Puantaj" bölümünden ekleyin.</span>';
+
+  const manualForm = refs.length ? `
+    <section class="stage" style="margin-top:14px">
+      <div class="stage-head"><span class="stage-title">Manuel iş kaydı</span></div>
+      <div class="add-row">
+        <select id="mWorker">${refs.map(r => `<option value="${r.key}">${esc(r.w.name)} (${esc(r.site.name)})</option>`).join('')}</select>
+        <input type="date" id="mDate" value="${ui.perfTo}">
+        <input id="mDesc" list="mList" placeholder="İş seçin veya yazın" maxlength="150">
+        <datalist id="mList">${workSuggestions().map(n => `<option value="${esc(n)}"></option>`).join('')}</datalist>
+        <input id="mQty" type="number" min="0" step="0.01" placeholder="Miktar" style="max-width:100px">
+        <select id="mUnit"><option>adet</option><option>m</option><option>m²</option><option>m³</option><option>kg</option><option>takım</option><option>nokta</option></select>
+        <button class="btn btn-small" data-act="perfAddWork">Ekle</button>
+      </div>
+    </section>` : '';
+
+  const summaryRows = summary.length
+    ? summary.map(x => {
+        const u = Object.entries(x.units).map(([k, q]) => `${fmtQty(q)} ${esc(k)}`).join(' · ') || '-';
+        return `<tr><td class="lft">${esc(x.g.name)}</td><td class="lft">${esc(x.g.sites.join(', '))}</td><td>${fmtQty(x.days)}</td><td>${x.count}</td><td class="lft">${u}</td><td class="lft">${x.siteCost.join('<br>') || '-'}</td></tr>`;
+      }).join('')
+    : '<tr><td colspan="5" style="color:var(--muted)">Usta seçilmedi.</td></tr>';
+
+  const detailRows = detail.length
+    ? detail.map(j => `<tr><td>${esc(j.date)}</td><td class="lft">${esc(j.site)}</td><td class="lft">${esc(j.worker)}</td><td class="lft">${esc(j.desc)}</td><td>${fmtQty(j.qty)} ${esc(j.unit)}</td></tr>`).join('')
+    : '<tr><td colspan="5" style="color:var(--muted)">Bu aralıkta kayıtlı iş yok.</td></tr>';
+
+  main.innerHTML = `
+    <div class="head">
+      <div class="head-top">
+        <div>
+          <h2>Usta Performans</h2>
+          <div class="sub">Seçili ustaların seçilen tarih aralığındaki çalışma günleri ve yaptıkları işler</div>
+        </div>
+        <button class="btn" data-act="backSites">← Şantiyelere dön</button>
+      </div>
+    </div>
+
+    <section class="stage">
+      <div class="stage-head">
+        <span class="stage-title">Ustalar</span>
+        <div class="stage-actions"><button class="icon-btn" data-act="perfAll">Tümünü seç</button></div>
+      </div>
+      <div class="chips">${chips}</div>
+    </section>
+
+    ${manualForm}
+
+    <section class="stage" style="margin-top:14px">
+      <div class="add-row">
+        <label>Başlangıç <input type="date" id="pFrom" value="${ui.perfFrom}"></label>
+        <label>Bitiş <input type="date" id="pTo" value="${ui.perfTo}"></label>
+        <button class="btn btn-small" data-act="perfToday">Bugün</button>
+      </div>
+      <div class="stage-head"><span class="stage-title">Özet</span></div>
+      <div class="scroll">
+        <table class="ptbl wide">
+          <tr><th class="lft">Usta</th><th class="lft">Şantiye</th><th>Toplam gün (puantaj)</th><th>İş adedi</th><th class="lft">Toplam miktar</th><th class="lft">Şantiye maliyeti</th></tr>
+          ${summaryRows}
+        </table>
+      </div>
+      <div class="stage-head"><span class="stage-title">Yapılan işler</span></div>
+      <div class="scroll">
+        <table class="ptbl wide">
+          <tr><th>Tarih</th><th class="lft">Şantiye</th><th class="lft">Usta</th><th class="lft">İş</th><th>Miktar</th></tr>
+          ${detailRows}
+        </table>
+      </div>
+    </section>`;
+}
+
+/* ---------- Çizim ---------- */
+function render(){
+  migratePeople();
+  renderSites();
+  if(ui.view === 'perf') renderPerf();
+  else renderMain();
+}
+
+function renderSites(){
+  const el = document.getElementById('siteList');
+  if(!state.sites.length){
+    el.innerHTML = '<div style="font-size:13px;color:#9ca3af">Henüz şantiye yok.</div>';
+    return;
+  }
+  el.innerHTML = state.sites.map(s => {
+    const st = siteStats(s);
+    const cls = s.id === state.activeId ? 'site-item active' : 'site-item';
+    return `<div class="${cls}" data-act="select" data-site="${s.id}">
+      <span class="sn">${esc(s.name)}</span>
+      <span class="sm">${esc(s.city || '')}${s.city ? ' · ' : ''}%${st.pct} tamamlandı</span>
+      <div class="mini-bar"><span style="width:${st.pct}%"></span></div>
+    </div>`;
+  }).join('');
+}
+
+function renderMain(){
+  const main = document.getElementById('main');
+  const site = activeSite();
+  if(!site){
+    main.innerHTML = `<div class="empty">
+      <h2 style="color:var(--text);margin-top:0">Şantiye seçilmedi</h2>
+      <p>Soldan bir şantiye seçin ya da yeni bir şantiye ekleyin.<br>Yeni şantiye, daire sayısı kadar kutucukla (sıhhi tesisat, yerden ısıtma, vitrifiye alt yapı, temiz su bağlantısı) oluşturulur.</p>
+      <button class="btn btn-primary" data-act="newSite">+ Yeni Şantiye</button>
+    </div>`;
+    return;
+  }
+  const ov = siteStats(site);
+  main.innerHTML = `
+    <div class="head">
+      <div class="head-top">
+        <div>
+          <h2>${esc(site.name)}</h2>
+          <div class="sub">${esc(site.city || 'Adres girilmedi')}</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn" data-act="editSite">Düzenle</button>
+          <button class="btn btn-danger" data-act="delSite">Şantiyeyi Sil</button>
+        </div>
+      </div>
+      <div class="overall">
+        <div class="overall-label"><span>Genel ilerleme</span><b>${ov.done} / ${ov.total} iş · %${ov.pct}</b></div>
+        <div class="bar"><span style="width:${ov.pct}%"></span></div>
+      </div>
+      <div class="legend">
+        <span><span class="check done" style="width:18px;height:18px;font-size:11px;display:inline-flex;vertical-align:middle">✔</span> <b>Yapıldı</b></span>
+        <span><span class="check" style="width:18px;height:18px;font-size:11px;display:inline-flex;vertical-align:middle">✖</span> <b>Yapılmadı</b></span>
+        <span>Simgeye tıklayarak durumu değiştirebilirsiniz.</span>
+      </div>
+    </div>
+    <div class="stages">${site.stages.map(stageHTML).join('')}</div>
+    <div class="add-stage">
+      <input id="newStageName" placeholder="Yeni aşama adı (örn. Peyzaj)" maxlength="60">
+      <button class="btn btn-primary" data-act="addStage">+ Aşama Ekle</button>
+    </div>
+    ${puantajHTML(site)}`;
+}
+
+function stageHTML(st){
+  const s = stageStats(st);
+  const tasks = st.tasks.map(t => `
+    <li class="task ${t.done ? 'done' : ''}">
+      <button class="check ${t.done ? 'done' : ''}" data-act="toggle" data-stage="${st.id}" data-task="${t.id}"
+        title="${t.done ? 'Yapıldı - geri almak için tıklayın' : 'Yapılmadı - tamamlamak için tıklayın'}">${t.done ? '✔' : '✖'}</button>
+      <span class="task-name">${esc(t.name)}</span>
+      ${t.done && t.date ? `<span class="task-date">${esc(t.date)}</span>` : ''}
+      <button class="icon-btn" title="Düzenle" data-act="editTask" data-stage="${st.id}" data-task="${t.id}">✎</button>
+      <button class="icon-btn" title="Sil" data-act="delTask" data-stage="${st.id}" data-task="${t.id}">🗑</button>
+    </li>`).join('');
+
+  return `
+  <section class="stage">
+    <div class="stage-head">
+      <span class="stage-title">${esc(st.name)}</span>
+      <span class="stage-count">${s.done}/${s.total} · %${s.pct}</span>
+    </div>
+    <div class="bar"><span style="width:${s.pct}%"></span></div>
+    <ul class="tasks">${tasks || '<li style="color:var(--muted);font-size:13px">Bu aşamada henüz iş yok.</li>'}</ul>
+    <div class="add-row">
+      <input placeholder="Yeni iş ekle..." maxlength="120" data-stage-input="${st.id}">
+      <button class="btn btn-small" data-act="addTask" data-stage="${st.id}">Ekle</button>
+    </div>
+    <div class="stage-actions" style="justify-content:flex-end">
+      <button class="icon-btn" data-act="fillApts" data-stage="${st.id}">Toplu kutucuk ekle</button>
+      <button class="icon-btn" data-act="renameStage" data-stage="${st.id}">Adı değiştir</button>
+      <button class="icon-btn" style="color:var(--red)" data-act="delStage" data-stage="${st.id}">Aşamayı sil</button>
+    </div>
+  </section>`;
+}
+
+/* ---------- Olaylar ---------- */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]');
+  if(!el) return;
+  const act = el.dataset.act;
+  const site = activeSite();
+
+  switch(act){
+    case 'select':
+      state.activeId = el.dataset.site; ui.view = 'site'; break;
+
+    case 'perfView':
+      ui.view = 'perf'; break;
+
+    case 'backSites':
+      ui.view = 'site'; break;
+
+    case 'perfAll':
+      ui.perfSel = null; break;
+
+    case 'perfAddWork': {
+      const [sid, wid] = (document.getElementById('mWorker').value || '|').split('|');
+      const s = state.sites.find(x => x.id === sid);
+      const date = document.getElementById('mDate').value;
+      const desc = document.getElementById('mDesc').value.trim();
+      const qty = parseFloat(document.getElementById('mQty').value);
+      const unit = document.getElementById('mUnit').value;
+      if(!s || !wid || !date || !desc || !(qty >= 0)){ alert('Usta, tarih, iş ve miktar girin.'); return; }
+      ensureWorkers(s);
+      (s.work[date] || (s.work[date] = [])).push({ id: uid(), date, workerId: wid, desc, qty, unit });
+      break;
+    }
+
+    case 'perfToday':
+      ui.perfFrom = ui.perfTo = todayStr(); break;
+
+    case 'newSite': {
+      const name = await askText('Yeni şantiye adı', '');
+      if(!name || !name.trim()) return;
+      const city = await askText('Şehir / adres (isteğe bağlı)', '');
+      if(city === null) return;
+      const countText = await askText('Kaç daire var?', '');
+      if(countText === null) return;
+      const count = parseInt(countText, 10);
+      if(!count || count < 1 || count > 500){ alert('Lütfen 1 ile 500 arasında bir daire sayısı girin.'); return; }
+      const s = { id: uid(), name: name.trim(), city: (city || '').trim(), stages: makeStages(count) };
+      state.sites.push(s);
+      state.activeId = s.id;
+      break;
+    }
+
+    case 'newFire': {
+      const name = await askText('Yangın projesi adı', 'Oğuz Gıda');
+      if(!name || !name.trim()) return;
+      const city = await askText('Şehir / adres (isteğe bağlı)', '');
+      if(city === null) return;
+      const s = { id: uid(), name: name.trim(), city: (city || '').trim(), type: 'fire', stages: makeFireStages() };
+      state.sites.push(s);
+      state.activeId = s.id;
+      break;
+    }
+
+    case 'resetAll': {
+      if(!await askConfirm('Tüm şantiyeler ve kayıtlar kalıcı olarak silinecek. Bu işlem geri alınamaz. Emin misiniz?', 'Hepsini sil', true)) return;
+      state = { sites: [], activeId: null };
+      break;
+    }
+
+    case 'editSite': {
+      if(!site) return;
+      const name = await askText('Şantiye adı', site.name);
+      if(name === null) return;
+      if(name.trim()) site.name = name.trim();
+      const city = await askText('Şehir / adres', site.city || '');
+      if(city !== null) site.city = city.trim();
+      break;
+    }
+
+    case 'delSite': {
+      if(!site) return;
+      if(!await askConfirm(`"${site.name}" şantiyesi ve tüm kayıtları silinsin mi? Bu işlem geri alınamaz.`, 'Sil', true)) return;
+      state.sites = state.sites.filter(s => s.id !== site.id);
+      state.activeId = state.sites[0] ? state.sites[0].id : null;
+      break;
+    }
+
+    case 'toggle': {
+      const t = site && findTask(site, el.dataset.stage, el.dataset.task);
+      if(!t) return;
+      t.done = !t.done;
+      t.date = t.done ? today() : '';
+      break;
+    }
+
+    case 'addWorker': {
+      if(!site) return;
+      ensureWorkers(site);
+      const name = document.getElementById('wName').value.trim();
+      if(!name) return;
+      const role = document.getElementById('wRole').value;
+      const rate = parseFloat(document.getElementById('wRate').value) || 0;
+      ensurePeople();
+      const person = { id: uid(), name, role, rate };
+      state.people.push(person); // havuza da ekle, diğer şantiyelerde seçilebilsin
+      site.workers.push({ id: uid(), personId: person.id, name, role, rate });
+      break;
+    }
+
+    case 'addFromPool': {
+      if(!site) return;
+      ensureWorkers(site);
+      ensurePeople();
+      const p = state.people.find(x => x.id === document.getElementById('wPool').value);
+      if(!p) return;
+      site.workers.push({ id: uid(), personId: p.id, name: p.name, role: p.role, rate: p.rate });
+      break;
+    }
+
+    case 'editRate': {
+      if(!site) return;
+      ensureWorkers(site);
+      const w = site.workers.find(x => x.id === el.dataset.worker);
+      if(!w) return;
+      const txt = await askText(`${w.name} için yeni günlük ücret (₺)`, String(w.rate || 0));
+      if(txt === null) return;
+      const rate = parseFloat(String(txt).replace(',', '.'));
+      if(isNaN(rate) || rate < 0){ alert('Geçerli bir ücret girin.'); return; }
+      if(w.personId){
+        // Aynı kişinin tüm şantiyelerdeki kayıtları ve havuz kaydı güncellenir
+        ensurePeople();
+        const p = state.people.find(x => x.id === w.personId);
+        if(p) p.rate = rate;
+        state.sites.forEach(s => (s.workers || []).forEach(x => { if(x.personId === w.personId) x.rate = rate; }));
+      } else {
+        w.rate = rate;
+      }
+      break;
+    }
+
+    case 'delWorker': {
+      if(!site) return;
+      ensureWorkers(site);
+      const w = site.workers.find(x => x.id === el.dataset.worker);
+      if(!w || !await askConfirm(`"${w.name}" puantajdan silinsin mi? Geçmiş yoklama kayıtları da silinir.`, 'Sil', true)) return;
+      site.workers = site.workers.filter(x => x.id !== w.id);
+      Object.values(site.att).forEach(day => delete day[w.id]);
+      Object.keys(site.work).forEach(k => { site.work[k] = site.work[k].filter(j => j.workerId !== w.id); });
+      break;
+    }
+
+    case 'addWork': {
+      if(!site) return;
+      ensureWorkers(site);
+      const workerId = document.getElementById('wkWorker').value;
+      const desc = document.getElementById('wkDesc').value.trim();
+      const qty = parseFloat(document.getElementById('wkQty').value);
+      const unit = document.getElementById('wkUnit').value;
+      if(!workerId || !desc || !(qty >= 0)){ alert('Usta, yapılan iş ve miktar girin.'); return; }
+      (site.work[ui.date] || (site.work[ui.date] = [])).push({ id: uid(), date: ui.date, workerId, desc, qty, unit });
+      break;
+    }
+
+    case 'delWork': {
+      if(!site) return;
+      ensureWorkers(site);
+      const list = site.work[ui.date] || [];
+      const j = list.find(x => x.id === el.dataset.work);
+      if(!j || !await askConfirm(`"${j.desc}" kaydı silinsin mi?`, 'Sil', true)) return;
+      site.work[ui.date] = list.filter(x => x.id !== j.id);
+      break;
+    }
+
+    case 'fillApts': {
+      const st = site && findStage(site, el.dataset.stage);
+      if(!st) return;
+      const countText = await askText('Kaç daire var?', '');
+      if(countText === null) return;
+      const count = parseInt(countText, 10);
+      if(!count || count < 1 || count > 500){ alert('Lütfen 1 ile 500 arasında bir sayı girin.'); return; }
+      const prefixText = await askText('Kutucuk adı (ör. Daire, Branşman)', 'Daire');
+      if(prefixText === null) return;
+      const prefix = prefixText.trim() || 'Daire';
+      const existing = new Set(st.tasks.map(t => t.name));
+      let added = 0;
+      for(let i = 1; i <= count; i++){
+        const name = prefix + ' ' + i;
+        if(existing.has(name)) continue;
+        st.tasks.push({ id: uid(), name, done: false, date: '' });
+        added++;
+      }
+      if(!added){ alert('Bu aşamada bu daire kutucukları zaten var.'); return; }
+      break;
+    }
+
+    case 'addTask': {
+      const input = document.querySelector(`[data-stage-input="${el.dataset.stage}"]`);
+      const name = input ? input.value.trim() : '';
+      const st = site && findStage(site, el.dataset.stage);
+      if(!st || !name) return;
+      st.tasks.push({ id: uid(), name, done: false, date: '' });
+      break;
+    }
+
+    case 'editTask': {
+      const t = site && findTask(site, el.dataset.stage, el.dataset.task);
+      if(!t) return;
+      const name = await askText('İş adı', t.name);
+      if(name && name.trim()) t.name = name.trim();
+      break;
+    }
+
+    case 'delTask': {
+      const st = site && findStage(site, el.dataset.stage);
+      if(!st) return;
+      const t = st.tasks.find(x => x.id === el.dataset.task);
+      if(!t || !await askConfirm(`"${t.name}" işi silinsin mi?`, 'Sil', true)) return;
+      st.tasks = st.tasks.filter(x => x.id !== t.id);
+      break;
+    }
+
+    case 'addStage': {
+      const input = document.getElementById('newStageName');
+      const name = input ? input.value.trim() : '';
+      if(!site || !name) return;
+      site.stages.push({ id: uid(), name, tasks: [] });
+      break;
+    }
+
+    case 'renameStage': {
+      const st = site && findStage(site, el.dataset.stage);
+      if(!st) return;
+      const name = await askText('Aşama adı', st.name);
+      if(name && name.trim()) st.name = name.trim();
+      break;
+    }
+
+    case 'delStage': {
+      const st = site && findStage(site, el.dataset.stage);
+      if(!st) return;
+      if(!await askConfirm(`"${st.name}" aşaması ve içindeki ${st.tasks.length} iş silinsin mi?`, 'Sil', true)) return;
+      site.stages = site.stages.filter(s => s.id !== st.id);
+      break;
+    }
+
+    case 'exportData': {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'santiye-yedek-' + new Date().toISOString().slice(0,10) + '.json';
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      return;
+    }
+
+    case 'importData': {
+      document.getElementById('importFile').click();
+      return;
+    }
+
+    default: return;
+  }
+  save();
+  render();
+});
+
+// Usta sıralama: tutamacı basılı tutup sürükleyin (fare, dokunmatik ekran ve kalem destekli)
+let drag = null;
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest('[data-drag-handle]');
+  if(!h) return;
+  const tr = h.closest('tr[data-worker-row]');
+  if(!tr) return;
+  e.preventDefault();
+  drag = { tr };
+  tr.classList.add('dragging');
+});
+document.addEventListener('pointermove', e => {
+  if(!drag) return;
+  e.preventDefault();
+  const over = document.elementFromPoint(e.clientX, e.clientY);
+  const target = over && over.closest('tr[data-worker-row]');
+  if(!target || target === drag.tr || target.parentNode !== drag.tr.parentNode) return;
+  const rect = target.getBoundingClientRect();
+  const after = e.clientY > rect.top + rect.height / 2;
+  target.parentNode.insertBefore(drag.tr, after ? target.nextSibling : target);
+});
+function endDrag(){
+  if(!drag) return;
+  const tr = drag.tr;
+  drag = null;
+  tr.classList.remove('dragging');
+  const ids = [...tr.parentNode.querySelectorAll('tr[data-worker-row]')].map(r => r.dataset.workerRow);
+  const site = activeSite();
+  if(site){
+    ensureWorkers(site);
+    site.workers.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
+    save();
+    render();
+  }
+}
+document.addEventListener('pointerup', endDrag);
+document.addEventListener('pointercancel', endDrag);
+
+// Puantaj: yoklama seçimi ve tarih/ay değişimi
+document.addEventListener('change', e => {
+  const t = e.target;
+  if(t.id === 'pFrom'){ if(t.value) ui.perfFrom = t.value; renderPerf(); return; }
+  if(t.id === 'pTo'){ if(t.value) ui.perfTo = t.value; renderPerf(); return; }
+  if(t.dataset.perfSel !== undefined){
+    ui.perfSel = [...document.querySelectorAll('[data-perf-sel]')].filter(c => c.checked).map(c => c.dataset.perfSel);
+    renderPerf();
+    return;
+  }
+  if(t.id === 'pDate'){ if(t.value) ui.date = t.value; render(); return; }
+  if(t.id === 'pMonth'){ if(t.value) ui.month = t.value; render(); return; }
+  if(t.dataset.attWorker){
+    const site = activeSite();
+    if(!site) return;
+    ensureWorkers(site);
+    const day = site.att[ui.date] || (site.att[ui.date] = {});
+    if(t.value === '') delete day[t.dataset.attWorker];
+    else day[t.dataset.attWorker] = Number(t.value);
+    save();
+    render();
+  }
+});
+
+// Enter tuşu ile iş ekleme / aşama ekleme
+document.addEventListener('keydown', e => {
+  if(e.key !== 'Enter') return;
+  if(e.target.matches('[data-stage-input]')){
+    e.preventDefault();
+    e.target.closest('.add-row').querySelector('[data-act="addTask"]').click();
+  } else if(e.target.id === 'newStageName'){
+    e.preventDefault();
+    document.querySelector('[data-act="addStage"]').click();
+  }
+});
+
+// Yedek yükleme
+document.getElementById('importFile').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if(!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    try{
+      const d = JSON.parse(reader.result);
+      if(!d || !Array.isArray(d.sites)) throw new Error('Geçersiz yedek dosyası');
+      if(!await askConfirm('Mevcut veriler bu yedekle değiştirilecek. Devam edilsin mi?', 'Yükle', true)) return;
+      state = d;
+      if(!activeSite()) state.activeId = state.sites[0] ? state.sites[0].id : null;
+      save();
+      render();
+    }catch(err){ alert('Yedek yüklenemedi: ' + err.message); }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
+});
+
+// ---- Google girişi ve bulut senkronu (telefon + bilgisayar aynı verileri görür) ----
+const FB_CONFIG = {
+  apiKey: "AIzaSyAX_dvv0FFVRnLNnp0K0-R-4FG1L4M_VT0",
+  authDomain: "santiye-takip-ebc68.firebaseapp.com",
+  databaseURL: "https://santiye-takip-ebc68-default-rtdb.firebaseio.com",
+  projectId: "santiye-takip-ebc68",
+  storageBucket: "santiye-takip-ebc68.firebasestorage.app",
+  messagingSenderId: "762013477560",
+  appId: "1:762013477560:web:17f79521c6e54f5108224d"
+};
+firebase.initializeApp(FB_CONFIG);
+const fbAuth = firebase.auth();
+const fbDb = firebase.database();
+let cloudRef = null;   // bulutta veri yeri (giriş yapılınca dolar)
+let lastCloud = null;  // son bilinen bulut içeriği (tekrar yazma döngüsünü önler)
+let listening = false;
+
+function showLogin(show){ document.getElementById('loginBox').style.display = show ? 'flex' : 'none'; }
+function applyRemote(str){
+  try{
+    const d = JSON.parse(str);
+    if(d && Array.isArray(d.sites)){
+      lastCloud = str;
+      state = d;
+      migratePeople();
+      localStorage.setItem(KEY, str);
+      render();
+    }
+  }catch(e){}
+}
+fbAuth.onAuthStateChanged(user => {
+  if(!user){ showLogin(true); cloudRef = null; return; }
+  showLogin(false);
+  cloudRef = fbDb.ref('santiye/state');
+  if(listening) return;
+  listening = true;
+  cloudRef.on('value', snap => {
+    const v = snap.val();
+    if(typeof v === 'string'){
+      if(v !== lastCloud) applyRemote(v);
+    } else {
+      // Bulutta henüz veri yok: bu cihazdaki veriyi buluta yükle
+      lastCloud = JSON.stringify(state);
+      cloudRef.set(lastCloud);
+    }
+  });
+});
+document.getElementById('gLogin').addEventListener('click', () => {
+  fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider())
+    .catch(e => alert('Giriş başarısız: ' + e.message));
+});
+
+// Tarayıcıya verinin silinmemesi için kalıcı depolama izni iste
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist();
+
+// localStorage boşsa (temizlenmişse) IndexedDB yedeğinden geri yükle
+(async () => {
+  if(localStorage.getItem(KEY)) return;
+  const saved = await idbGet();
+  if(!saved) return;
+  try{
+    const d = JSON.parse(saved);
+    if(d && Array.isArray(d.sites)){ state = d; save(); render(); }
+  }catch(e){}
+})();
+
+render();
+</script>
+</body>
+</html>
