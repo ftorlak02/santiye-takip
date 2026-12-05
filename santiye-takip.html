@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Şantiye Takip</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f766e">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
   :root{
     --blue:#1e6fd9; --blue-bg:#e8f1fd;
@@ -36,6 +39,8 @@
   .mini-bar span{display:block;height:100%;background:#60a5fa}
   .side-tools{margin-top:auto;display:flex;gap:6px;flex-wrap:wrap}
 
+  /* Salt okunur mod: sadece görüntüleme ve şantiye seçimi açık kalır */
+  .readonly input:not([type=date]):not([type=month]):not([type=checkbox]), .readonly select, .readonly [data-act]:not([data-act="select"]):not([data-act="perfView"]):not([data-act="backSites"]):not([data-act="perfAll"]):not([data-act="perfToday"]):not([data-act="exportData"]) {pointer-events:none;opacity:.45}
   .puantaj{grid-column:1/-1}
   .add-stage + .puantaj{margin-top:6px}
   .scroll{overflow-x:auto}
@@ -109,6 +114,7 @@
     <button class="btn btn-primary" id="gLogin">Google ile giriş yap</button>
   </div>
 </div>
+<div id="roBanner" style="display:none;background:#fef3c7;color:#92400e;padding:8px 14px;font-size:14px;text-align:center">Salt okunur mod: yalnızca görüntüleyebilirsiniz, değişiklik yapılamaz.</div>
 <div class="app">
   <aside>
     <div>
@@ -213,8 +219,10 @@ function save(){
   try{ localStorage.setItem(KEY, json); }
   catch(e){ alert('Kayıt yapılamadı: ' + e.message); }
   idbPut(json); // ikinci kopya: IndexedDB (localStorage silinirse buradan geri gelir)
-  if(cloudRef){ lastCloud = json; cloudRef.set(json); } // bulut kopyası (giriş yapılmışsa)
+  if(cloudRef && !readOnly){ lastCloud = cloudJson(); cloudRef.set(lastCloud); } // bulut kopyası (sahip girişinde)
 }
+// Buluta giden veri: hangi şantiyenin açık olduğu bilgisi hariç (her kullanıcı kendi ekranında kalsın)
+function cloudJson(){ return JSON.stringify({ ...state, activeId: null }); }
 
 // ---- IndexedDB ikinci kayıt alanı ----
 const DB_NAME = 'santiye-db', STORE = 'kv';
@@ -670,6 +678,8 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('[data-act]');
   if(!el) return;
   const act = el.dataset.act;
+  const VIEW_ACTS = ['select', 'perfView', 'backSites', 'perfAll', 'perfToday', 'exportData'];
+  if(readOnly && !VIEW_ACTS.includes(act)){ alert('Salt okunur modda değişiklik yapılamaz.'); return; }
   const site = activeSite();
 
   switch(act){
@@ -933,6 +943,7 @@ document.addEventListener('click', async e => {
 // Usta sıralama: tutamacı basılı tutup sürükleyin (fare, dokunmatik ekran ve kalem destekli)
 let drag = null;
 document.addEventListener('pointerdown', e => {
+  if(readOnly) return;
   const h = e.target.closest('[data-drag-handle]');
   if(!h) return;
   const tr = h.closest('tr[data-worker-row]');
@@ -981,6 +992,7 @@ document.addEventListener('change', e => {
   if(t.id === 'pDate'){ if(t.value) ui.date = t.value; render(); return; }
   if(t.id === 'pMonth'){ if(t.value) ui.month = t.value; render(); return; }
   if(t.dataset.attWorker){
+    if(readOnly) return;
     const site = activeSite();
     if(!site) return;
     ensureWorkers(site);
@@ -1040,6 +1052,11 @@ const fbDb = firebase.database();
 let cloudRef = null;   // bulutta veri yeri (giriş yapılınca dolar)
 let lastCloud = null;  // son bilinen bulut içeriği (tekrar yazma döngüsünü önler)
 let listening = false;
+let readOnly = true;   // yazma izni doğrulanana kadar salt okunur kabul edilir
+function updateReadOnlyUI(){
+  document.body.classList.toggle('readonly', readOnly);
+  document.getElementById('roBanner').style.display = readOnly ? 'block' : 'none';
+}
 
 function showLogin(show){ document.getElementById('loginBox').style.display = show ? 'flex' : 'none'; }
 function applyRemote(str){
@@ -1047,9 +1064,11 @@ function applyRemote(str){
     const d = JSON.parse(str);
     if(d && Array.isArray(d.sites)){
       lastCloud = str;
+      const keep = state.activeId; // bu cihazdaki açık şantiye korunur
       state = d;
+      state.activeId = d.sites.some(s => s.id === keep) ? keep : (d.sites[0] ? d.sites[0].id : null);
       migratePeople();
-      localStorage.setItem(KEY, str);
+      localStorage.setItem(KEY, JSON.stringify(state));
       render();
     }
   }catch(e){}
@@ -1057,6 +1076,10 @@ function applyRemote(str){
 fbAuth.onAuthStateChanged(user => {
   if(!user){ showLogin(true); cloudRef = null; return; }
   showLogin(false);
+  // Yazma izni testi: yalnızca sahibin hesabı bu yolu yazabilir. Yazamıyorsa salt okunur.
+  fbDb.ref('santiye/owner').set(user.uid)
+    .then(() => { readOnly = false; updateReadOnlyUI(); })
+    .catch(() => { readOnly = true; updateReadOnlyUI(); });
   cloudRef = fbDb.ref('santiye/state');
   if(listening) return;
   listening = true;
@@ -1065,8 +1088,9 @@ fbAuth.onAuthStateChanged(user => {
     if(typeof v === 'string'){
       if(v !== lastCloud) applyRemote(v);
     } else {
-      // Bulutta henüz veri yok: bu cihazdaki veriyi buluta yükle
-      lastCloud = JSON.stringify(state);
+      // Bulutta henüz veri yok: bu cihazdaki veriyi buluta yükle (yalnızca sahip)
+      if(readOnly) return;
+      lastCloud = cloudJson();
       cloudRef.set(lastCloud);
     }
   });
@@ -1075,6 +1099,9 @@ document.getElementById('gLogin').addEventListener('click', () => {
   fbAuth.signInWithPopup(new firebase.auth.GoogleAuthProvider())
     .catch(e => alert('Giriş başarısız: ' + e.message));
 });
+
+// Çevrimdışı açılış için hizmet çalışanı (sw.js) kaydı
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 
 // Tarayıcıya verinin silinmemesi için kalıcı depolama izni iste
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist();
